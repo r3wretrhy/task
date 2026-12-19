@@ -53,3 +53,50 @@ func TestVars_ToCacheMap(t *testing.T) {
 		assert.Equal(t, map[string]any{"STATIC": "ok"}, m)
 	})
 }
+
+func TestVars_MergePreservesSecret(t *testing.T) {
+	t.Parallel()
+
+	t.Run("Merge keeps secret flag when overriding secret var", func(t *testing.T) {
+		t.Parallel()
+		dst := NewVars(
+			&VarElement{Key: "API_TOKEN", Value: Var{Value: "placeholder", Secret: true}},
+			&VarElement{Key: "PUBLIC", Value: Var{Value: "old"}},
+		)
+		src := NewVars(
+			&VarElement{Key: "API_TOKEN", Value: Var{Value: "real-token"}},
+			&VarElement{Key: "PUBLIC", Value: Var{Value: "new"}},
+		)
+		dst.Merge(src, nil)
+
+		tok, ok := dst.Get("API_TOKEN")
+		assert.True(t, ok)
+		assert.Equal(t, "real-token", tok.Value)
+		assert.True(t, tok.Secret)
+
+		pub, ok := dst.Get("PUBLIC")
+		assert.True(t, ok)
+		assert.Equal(t, "new", pub.Value)
+		assert.False(t, pub.Secret)
+
+		// Source var must not be mutated
+		srcTok, _ := src.Get("API_TOKEN")
+		assert.False(t, srcTok.Secret)
+	})
+
+	t.Run("ReverseMerge keeps secret flag when existing var is secret", func(t *testing.T) {
+		t.Parallel()
+		dst := NewVars(
+			&VarElement{Key: "API_TOKEN", Value: Var{Value: "real-token"}},
+		)
+		other := NewVars(
+			&VarElement{Key: "API_TOKEN", Value: Var{Value: "placeholder", Secret: true}},
+		)
+		dst.ReverseMerge(other, nil)
+
+		tok, ok := dst.Get("API_TOKEN")
+		assert.True(t, ok)
+		assert.Equal(t, "real-token", tok.Value)
+		assert.True(t, tok.Secret)
+	})
+}

@@ -129,10 +129,14 @@ func (vars *Vars) Merge(other *Vars, include *Include) {
 	defer other.mutex.RUnlock()
 	other.mutex.RLock()
 	for pair := other.om.Front(); pair != nil; pair = pair.Next() {
+		val := pair.Value
 		if include != nil && include.AdvancedImport {
-			pair.Value.Dir = include.Dir
+			val.Dir = include.Dir
 		}
-		vars.om.Set(pair.Key, pair.Value)
+		if existing, ok := vars.om.Get(pair.Key); ok && existing.Secret {
+			val.Secret = true
+		}
+		vars.om.Set(pair.Key, val)
 	}
 }
 
@@ -159,7 +163,11 @@ func (vars *Vars) ReverseMerge(other *Vars, include *Include) {
 
 	vars.mutex.Lock()
 	for pair := vars.om.Front(); pair != nil; pair = pair.Next() {
-		newOM.Set(pair.Key, pair.Value)
+		val := pair.Value
+		if existing, ok := newOM.Get(pair.Key); ok && existing.Secret {
+			val.Secret = true
+		}
+		newOM.Set(pair.Key, val)
 	}
 	vars.om = newOM
 	vars.mutex.Unlock()
