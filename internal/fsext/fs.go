@@ -139,7 +139,7 @@ func SearchPath(path string, possibleFilenames []string) (string, error) {
 	// in that directory
 	for _, filename := range possibleFilenames {
 		alt := filepathext.SmartJoin(path, filename)
-		if _, err := os.Stat(alt); err == nil {
+		if fi, err := os.Stat(alt); err == nil && !fi.IsDir() {
 			return filepath.Abs(alt)
 		}
 	}
