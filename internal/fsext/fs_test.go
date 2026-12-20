@@ -222,3 +222,33 @@ func TestResolveDir(t *testing.T) {
 		})
 	}
 }
+
+func TestSearchPathSkipsDirectories(t *testing.T) {
+	t.Parallel()
+
+	t.Run("skips directory matching earlier candidate filename", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		require.NoError(t, os.Mkdir(filepath.Join(dir, "Taskfile.yml"), 0o755))
+		want := filepath.Join(dir, "Taskfile.yaml")
+		require.NoError(t, os.WriteFile(want, []byte("version: '3'\n"), 0o644))
+
+		got, err := SearchPath(dir, []string{"Taskfile.yml", "Taskfile.yaml"})
+		require.NoError(t, err)
+		require.Equal(t, want, got)
+	})
+
+	t.Run("recursive search skips matching directory and finds parent file", func(t *testing.T) {
+		t.Parallel()
+		parent := t.TempDir()
+		want := filepath.Join(parent, "Taskfile.yml")
+		require.NoError(t, os.WriteFile(want, []byte("version: '3'\n"), 0o644))
+
+		child := filepath.Join(parent, "sub")
+		require.NoError(t, os.MkdirAll(filepath.Join(child, "Taskfile.yml"), 0o755))
+
+		got, err := SearchPathRecursively(child, []string{"Taskfile.yml"})
+		require.NoError(t, err)
+		require.Equal(t, want, got)
+	})
+}
